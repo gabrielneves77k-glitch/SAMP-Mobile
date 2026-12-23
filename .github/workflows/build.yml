@@ -15,6 +15,51 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Corrigir maiusculas nos includes
+        run: |
+          python3 - <<'PY'
+          import os, re
+          root = 'app/src/main/cpp'
+          dirs = ['samp', 'samp/util', 'samp/vendor/armhook', 'samp/vendor/imgui',
+                  'samp/vendor', 'samp/game/RW', 'samp/game/Core', 'opus/include']
+          dirs = [os.path.join(root, d) for d in dirs]
+          system = {'string.h', 'math.h', 'time.h', 'memory.h', 'assert.h', 'stdio.h', 'stdlib.h'}
+          files = [os.path.join(p, f) for p, _, fs in os.walk(root) for f in fs]
+          lower = {f.lower(): f for f in files}
+          pattern = re.compile(r'^([ \t]*#[ \t]*include[ \t]*")([^"]+)(")', re.M)
+
+          for src in files:
+              if not src.endswith(('.c', '.cpp', '.h', '.hpp')):
+                  continue
+              here = os.path.dirname(src)
+              def fix(m):
+                  name = m.group(2).replace('\\', '/')
+                  if name.lower() in system:
+                      return m.group(0)
+                  bases = [here] + dirs
+                  paths = [os.path.normpath(os.path.join(b, name)) for b in bases]
+                  if any(os.path.isfile(p) for p in paths):
+                      new = name
+                  else:
+                      for b, p in zip(bases, paths):
+                          if p.lower() in lower:
+                              new = os.path.relpath(lower[p.lower()], b)
+                              break
+                      else:
+                          print('NAO ACHADO:', src, name)
+                          return m.group(0)
+                  if new != m.group(2):
+                      print('AUTOFIX:', src, m.group(2), '->', new)
+                  return m.group(1) + new + m.group(3)
+
+              with open(src, encoding='latin-1', newline='') as f:
+                  text = f.read()
+              result = pattern.sub(fix, text)
+              if result != text:
+                  with open(src, 'w', encoding='latin-1', newline='') as f:
+                      f.write(result)
+          PY
+
       - name: Compilar
         run: |
           chmod +x gradlew
