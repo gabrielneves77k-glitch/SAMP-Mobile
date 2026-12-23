@@ -64,6 +64,7 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
+          sed -i 's/signingConfigs\.release/signingConfigs.debug/g' app/build.gradle
           ./gradlew assembleDebug 2>&1 | tee build.log
 
       - name: Mostrar erros
