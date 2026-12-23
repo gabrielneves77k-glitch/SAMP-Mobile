@@ -46,10 +46,7 @@ jobs:
                               new = os.path.relpath(lower[p.lower()], b)
                               break
                       else:
-                          print('NAO ACHADO:', src, name)
                           return m.group(0)
-                  if new != m.group(2):
-                      print('AUTOFIX:', src, m.group(2), '->', new)
                   return m.group(1) + new + m.group(3)
 
               with open(src, encoding='latin-1', newline='') as f:
@@ -60,17 +57,21 @@ jobs:
                       f.write(result)
           PY
 
+      - name: Criar chave de teste
+        run: |
+          keytool -genkeypair -keystore /tmp/enclave.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Enclave Teste"
+          echo "android.signingConfigs.all { storeFile file('/tmp/enclave.jks'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' }" >> app/build.gradle
+
       - name: Compilar
         shell: bash
         run: |
           chmod +x gradlew
-          sed -i 's/signingConfigs\.release/signingConfigs.debug/g' app/build.gradle
-          ./gradlew assembleDebug 2>&1 | tee build.log
+          ./gradlew assembleDebug --continue 2>&1 | tee build.log
 
       - name: Mostrar erros
         if: failure()
         run: |
-          grep -E -A4 "error:|What went wrong|undefined symbol" build.log | head -n 60
+          grep -E -A4 "error:|What went wrong|undefined symbol" build.log | head -n 80
 
       - uses: actions/upload-artifact@v4
         with:
