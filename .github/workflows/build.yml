@@ -73,6 +73,14 @@ jobs:
         run: |
           grep -E -A4 "error:|What went wrong|undefined symbol" build.log | head -n 80
 
+      - name: Localizar crash
+        run: |
+          LIB=$(find app/build/intermediates/cxx -name libsamp.so -path '*arm64-v8a*' | head -n 1)
+          ADDR=$(find $ANDROID_HOME/ndk -name llvm-addr2line | head -n 1)
+          READ=$(dirname $ADDR)/llvm-readelf
+          $READ -n $LIB | grep "Build ID"
+          $ADDR -Cfipe $LIB 0x149090 0x15bb38 0x14a214 0x148600
+
       - uses: actions/upload-artifact@v4
         with:
           name: enclave-apk
